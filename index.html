@@ -101,6 +101,8 @@ a.contact-item:hover{border-color:var(--primary);box-shadow:0 2px 8px rgba(0,0,0
   font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;font-family:inherit;}
 .doc-tab.active{background:var(--primary);color:#fff;border-color:var(--primary);}
 .doc-list{display:flex;flex-direction:column;gap:12px;}
+.doc-group{font-size:14px;font-weight:700;color:var(--primary);margin:14px 0 -2px;}
+.doc-group:first-child{margin-top:0;}
 .doc-item{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;
   display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--text);
   transition:border-color .2s,box-shadow .2s;}
@@ -303,7 +305,6 @@ footer a{color:rgba(255,255,255,.85);text-decoration:none;border-bottom:1px soli
 
 <div class="section" id="docs">
   <div class="section-title">Документы</div>
-  <div class="doc-tabs" id="docTabs"></div>
   <div class="doc-list" id="docList"></div>
 </div>
 
@@ -534,10 +535,6 @@ footer a{color:rgba(255,255,255,.85);text-decoration:none;border-bottom:1px soli
             <div class="field"><label>Телефон</label><input id="iPhone" /></div>
             <div class="field"><label>Email</label><input id="iEmail" /></div>
           </div>
-          <div class="row2">
-            <div class="field"><label>Приём граждан</label><input id="iHours" /></div>
-            <div class="field"><label>Аварийная служба</label><input id="iEmergency" /></div>
-          </div>
           <button class="btn btn-primary" id="infoSave">Сохранить</button>
         </div>
       </div>
@@ -737,10 +734,7 @@ function renderAbout(){
       '<div class="ci-label">Телефон</div><div class="ci-value">'+esc(i.phone)+'</div></div></a>'+
     '<a class="contact-item ci-wide" href="mailto:'+esc(i.email)+'" title="'+esc(i.email)+'"><div class="ci-icon">✉️</div><div class="ci-txt">'+
       '<div class="ci-label">Email</div><div class="ci-value ci-mail">'+esc(i.email)+'</div></div></a>'+
-    '<div class="contact-item"><div class="ci-icon">🕐</div><div class="ci-txt">'+
-      '<div class="ci-label">Приём граждан</div><div class="ci-value">'+esc(i.hours)+'</div></div></div>'+
-    '<a class="contact-item" href="tel:'+tel(i.emergency)+'"><div class="ci-icon">🆘</div><div class="ci-txt">'+
-      '<div class="ci-label">Аварийная служба</div><div class="ci-value">'+esc(i.emergency)+'</div></div></a>';
+    '';
 }
 function renderNews(){
   const list=S.news.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
@@ -775,19 +769,25 @@ function renderCommercial(){
   $$('#commercialGrid [data-comphoto]').forEach(img=>{
     img.onclick=()=>openLightbox([{type:'image',src:img.src,caption:''}],0);});
 }
-const DOC_CATS=['Все','Устав','Смета расходов','Протокол собрания','Правила проживания','Тарифы на коммунальные услуги','Прочее'];
-let docFilter='Все';
+const DOC_ORDER=['Устав','Смета расходов','Протокол собрания','Правила проживания','Тарифы на коммунальные услуги','Прочее'];
 function renderDocs(){
-  $('#docTabs').innerHTML = DOC_CATS.map(c=>
-    '<button class="doc-tab'+(c===docFilter?' active':'')+'" data-cat="'+c+'">'+c+'</button>').join('');
-  $$('#docTabs .doc-tab').forEach(b=>b.onclick=()=>{docFilter=b.dataset.cat;renderDocs();});
-  const list = S.docs.filter(d=>docFilter==='Все'||d.category===docFilter);
-  $('#docList').innerHTML = list.length ? list.map(d=>
-    '<a class="doc-item" href="'+d.src+'" download="'+esc(d.fileName)+'" target="_blank">'+
-    '<div class="doc-icon">'+fileIcon(d.fileName)+'</div><div class="doc-info"><h3>'+esc(d.title)+'</h3>'+
-    '<p><span class="tag">'+esc(d.category)+'</span>'+esc(d.desc||d.fileName)+'</p></div>'+
-    '<div class="doc-dl">⬇ Скачать</div></a>').join('')
-    : '<p class="empty">В этом разделе документов пока нет</p>';
+  if(!S.docs.length){
+    $('#docList').innerHTML='<p class="empty">Документы пока не загружены</p>';
+    return;
+  }
+  const groups={};
+  S.docs.forEach(d=>{(groups[d.category]=groups[d.category]||[]).push(d);});
+  const cats=DOC_ORDER.filter(c=>groups[c]).concat(
+    Object.keys(groups).filter(c=>DOC_ORDER.indexOf(c)<0));
+  $('#docList').innerHTML = cats.map(cat=>
+    '<h3 class="doc-group">'+esc(cat)+'</h3>'+
+    groups[cat].map(d=>
+      '<a class="doc-item" href="'+d.src+'" download="'+esc(d.fileName)+'" target="_blank">'+
+      '<div class="doc-icon">'+fileIcon(d.fileName)+'</div>'+
+      '<div class="doc-info"><h3>'+esc(d.title)+'</h3>'+
+      '<p>'+esc(d.desc||d.fileName)+'</p></div>'+
+      '<div class="doc-dl">⬇ Скачать</div></a>').join('')
+  ).join('');
 }
 function renderAds(){
   const act=S.ads.filter(a=>a.active!==false);
@@ -1100,7 +1100,6 @@ function fillAdminForms(){
   $('#iName').value=i.name;$('#iLetter').value=i.letter;$('#iAddress').value=i.address;
   $('#iFlats').value=i.flats;$('#iYear').value=i.year;$('#iChairman').value=i.chairman;
   $('#iPhone').value=i.phone;$('#iEmail').value=i.email;
-  $('#iHours').value=i.hours;$('#iEmergency').value=i.emergency;
   $('#heroTitleInp').value=S.hero.title;$('#heroTextInp').value=S.hero.text;
   paintBanner();}
 $('#infoSave').onclick=async()=>{
@@ -1108,7 +1107,7 @@ $('#infoSave').onclick=async()=>{
     address:$('#iAddress').value.trim(),flats:$('#iFlats').value.trim(),
     year:$('#iYear').value.trim(),chairman:$('#iChairman').value.trim(),
     phone:$('#iPhone').value.trim(),email:$('#iEmail').value.trim(),
-    hours:$('#iHours').value.trim(),emergency:$('#iEmergency').value.trim()});
+});
   await save(); renderHeader(); renderAbout(); toast('Сохранено');};
 $('#passSave').onclick=async()=>{
   const a=$('#newPass').value,b=$('#newPass2').value;
